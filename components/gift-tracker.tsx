@@ -33,9 +33,11 @@ import {
   History,
   GripVertical,
   UserPlus,
+  ListChecks,
 } from "lucide-react"
 import { useLanguage } from "@/lib/language-context"
 import { t, tArray } from "@/lib/translations"
+import { ShoppingChecklist } from "@/components/shopping-checklist"
 
 interface GiftTrackerProps {
   userId: string
@@ -66,7 +68,7 @@ export function GiftTracker({ userId }: GiftTrackerProps) {
   const [isGiveGiftDialogOpen, setIsGiveGiftDialogOpen] = useState(false)
   const [giftToGive, setGiftToGive] = useState<Gift | null>(null)
   const [giveGiftForm, setGiveGiftForm] = useState({
-    occasion: "christmas" as "christmas" | "birthday" | "other",
+    occasion: "jul" as GiftOccasion,
     occasion_custom: "",
     year: new Date().getFullYear(),
   })
@@ -88,6 +90,7 @@ export function GiftTracker({ userId }: GiftTrackerProps) {
   const [editingGift, setEditingGift] = useState<Gift | null>(null)
 
   const [showHistory, setShowHistory] = useState(false)
+  const [showChecklist, setShowChecklist] = useState(false)
   const [historyFilterYear, setHistoryFilterYear] = useState<string>("all")
   const [historyFilterOccasion, setHistoryFilterOccasion] = useState<string>("all")
 
@@ -294,7 +297,7 @@ export function GiftTracker({ userId }: GiftTrackerProps) {
   const openGiveGiftDialog = (gift: Gift) => {
     setGiftToGive(gift) // Set the gift for the simple dialog
     setGiveGiftForm({
-      occasion: "christmas",
+      occasion: "jul",
       occasion_custom: "",
       year: new Date().getFullYear(),
     })
@@ -312,7 +315,8 @@ export function GiftTracker({ userId }: GiftTrackerProps) {
       body: JSON.stringify({
         is_idea: false,
         occasion: giveGiftForm.occasion,
-        occasion_custom: giveGiftForm.occasion === "other" ? giveGiftForm.occasion_custom : null,
+        occasion_custom: giveGiftForm.occasion === "annet" ? giveGiftForm.occasion_custom : null,
+        description: giftToGive.description,
         year: giveGiftForm.year,
       }),
     })
@@ -455,6 +459,18 @@ export function GiftTracker({ userId }: GiftTrackerProps) {
     )
   }
 
+  if (showChecklist) {
+    return (
+      <ShoppingChecklist
+        people={people}
+        gifts={gifts}
+        onBack={() => setShowChecklist(false)}
+        onGiftCreated={(gift) => setGifts((prev) => [gift, ...prev])}
+        onGiftUpdated={(gift) => setGifts((prev) => prev.map((g) => (g.id === gift.id ? gift : g)))}
+      />
+    )
+  }
+
   if (showAllIdeas) {
     return (
       <div className="space-y-4">
@@ -547,7 +563,7 @@ export function GiftTracker({ userId }: GiftTrackerProps) {
                 <Label>{t("tracker.occasion", language)}</Label>
                 <Select
                   value={giveGiftForm.occasion}
-                  onValueChange={(value: "christmas" | "birthday" | "other") =>
+                  onValueChange={(value: GiftOccasion) =>
                     setGiveGiftForm({ ...giveGiftForm, occasion: value })
                   }
                 >
@@ -555,13 +571,13 @@ export function GiftTracker({ userId }: GiftTrackerProps) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="christmas">{t("tracker.christmas", language)}</SelectItem>
-                    <SelectItem value="birthday">{t("tracker.birthday", language)}</SelectItem>
-                    <SelectItem value="other">{t("tracker.other", language)}</SelectItem>
+                    <SelectItem value="jul">{t("tracker.christmas", language)}</SelectItem>
+                    <SelectItem value="bursdag">{t("tracker.birthday", language)}</SelectItem>
+                    <SelectItem value="annet">{t("tracker.other", language)}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-              {giveGiftForm.occasion === "other" && (
+              {giveGiftForm.occasion === "annet" && (
                 <div className="space-y-2">
                   <Label>{t("tracker.specifyOccasion", language)}</Label>
                   <Input
@@ -1229,7 +1245,7 @@ export function GiftTracker({ userId }: GiftTrackerProps) {
       {/* Shopping button for all ideas */}
       <div className="flex items-center justify-between">
         <h3 className="text-xl font-semibold text-white">{t("tracker.myPeople", language)}</h3>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           {/* Replace main button texts */}
           <Button onClick={() => setShowAddPerson(true)} className="bg-[#8B6914] hover:bg-[#6B5210] text-white">
             <UserPlus className="h-4 w-4 mr-2" />
@@ -1243,6 +1259,15 @@ export function GiftTracker({ userId }: GiftTrackerProps) {
           >
             <Lightbulb className="h-4 w-4 mr-2" />
             {t("tracker.giftIdeasTitle", language)}
+          </Button>
+
+          <Button
+            onClick={() => setShowChecklist(true)}
+            variant="outline"
+            className="border-[#C9A227] text-[#5C4A1F] hover:bg-[#F5EBD7]"
+          >
+            <ListChecks className="h-4 w-4 mr-2" />
+            {t("checklist.button", language)}
           </Button>
 
           <Button

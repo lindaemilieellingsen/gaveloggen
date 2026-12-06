@@ -447,6 +447,50 @@ export const translations = {
     },
   },
 
+  // Handleliste / avkrysning per anledning
+  checklist: {
+    button: {
+      no: "Handleliste",
+      en: "Shopping list",
+    },
+    title: {
+      no: "Handleliste",
+      en: "Shopping list",
+    },
+    remaining: {
+      no: "Gjenstår",
+      en: "Remaining",
+    },
+    done: {
+      no: "Kjøpt",
+      en: "Bought",
+    },
+    doneCount: {
+      no: "har fått gave",
+      en: "have a gift",
+    },
+    bought: {
+      no: "Kjøpt",
+      en: "Bought",
+    },
+    allDone: {
+      no: "Alle har fått gave. Godt jobba!",
+      en: "Everyone has a gift. Well done!",
+    },
+    noIdeas: {
+      no: "Ingen gaveideer registrert.",
+      en: "No gift ideas registered.",
+    },
+    somethingElse: {
+      no: "Kjøpte noe annet? Skriv hva...",
+      en: "Bought something else? Type what...",
+    },
+    defaultTitle: {
+      no: "Gave kjøpt",
+      en: "Gift bought",
+    },
+  },
+
   // Example names
   examples: {
     people: {

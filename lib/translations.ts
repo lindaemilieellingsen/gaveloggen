@@ -489,6 +489,18 @@ export const translations = {
       no: "Gave kjøpt",
       en: "Gift bought",
     },
+    skipped: {
+      no: "Ingen gave",
+      en: "No gift",
+    },
+    skip: {
+      no: "Ingen gave denne gangen",
+      en: "No gift this time",
+    },
+    undoSkip: {
+      no: "Angre – flytt tilbake til handlelisten",
+      en: "Undo – move back to the list",
+    },
   },
 
   // Example names

@@ -1,13 +1,13 @@
 "use client"
 
-import { useState } from "react"
-import type { Gift, Person, GiftOccasion } from "@/lib/types"
+import { useEffect, useState } from "react"
+import type { Gift, GiftSkip, Person, GiftOccasion } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ArrowLeft, Check, Lightbulb, Plus } from "lucide-react"
+import { ArrowLeft, Check, Lightbulb, Plus, X } from "lucide-react"
 import { useLanguage } from "@/lib/language-context"
 import { t } from "@/lib/translations"
 
@@ -36,8 +36,27 @@ export function ShoppingChecklist({ people, gifts, onBack, onGiftCreated, onGift
   const [year, setYear] = useState(currentYear)
   const [newTitles, setNewTitles] = useState<Record<string, string>>({})
   const [busyPersonId, setBusyPersonId] = useState<string | null>(null)
+  const [skips, setSkips] = useState<GiftSkip[]>([])
+
+  useEffect(() => {
+    fetch("/api/skips")
+      .then((res) => (res.ok ? res.json() : []))
+      .then(setSkips)
+      .catch(() => setSkips([]))
+  }, [])
 
   const years = [currentYear + 1, currentYear, currentYear - 1, currentYear - 2]
+
+  // Skips lagres med occasion_custom i små bokstaver ('' når ikke 'annet')
+  const skipKey = occasion === "annet" ? occasionCustom.trim().toLowerCase() : ""
+  const findSkip = (personId: string) =>
+    skips.find(
+      (s) =>
+        s.person_id === personId &&
+        s.year === year &&
+        normalizeOccasion(s.occasion) === occasion &&
+        (s.occasion_custom || "") === skipKey,
+    )
 
   const matchesSelection = (gift: Gift) => {
     if (gift.is_idea || gift.year !== year) return false
@@ -53,9 +72,13 @@ export function ShoppingChecklist({ people, gifts, onBack, onGiftCreated, onGift
     person,
     bought: gifts.filter((g) => g.person_id === person.id && matchesSelection(g)),
     ideas: gifts.filter((g) => g.person_id === person.id && g.is_idea),
+    skip: findSkip(person.id),
   }))
-  const remaining = rows.filter((r) => r.bought.length === 0)
+  // Kjøpt gave vinner over "ingen gave" hvis begge finnes
   const done = rows.filter((r) => r.bought.length > 0)
+  const skipped = rows.filter((r) => r.bought.length === 0 && r.skip)
+  const remaining = rows.filter((r) => r.bought.length === 0 && !r.skip)
+  const giftTotal = rows.length - skipped.length
 
   const occasionPayload = {
     occasion,
@@ -86,6 +109,27 @@ export function ShoppingChecklist({ people, gifts, onBack, onGiftCreated, onGift
       onGiftCreated(await res.json())
       setNewTitles((prev) => ({ ...prev, [personId]: "" }))
     }
+    setBusyPersonId(null)
+  }
+
+  const skipPerson = async (personId: string) => {
+    setBusyPersonId(personId)
+    const res = await fetch("/api/skips", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ person_id: personId, occasion, occasion_custom: skipKey, year }),
+    })
+    if (res.ok) {
+      const skip: GiftSkip = await res.json()
+      setSkips((prev) => [...prev.filter((s) => s.id !== skip.id), skip])
+    }
+    setBusyPersonId(null)
+  }
+
+  const unskip = async (skip: GiftSkip) => {
+    setBusyPersonId(skip.person_id)
+    const res = await fetch(`/api/skips?id=${encodeURIComponent(skip.id)}`, { method: "DELETE" })
+    if (res.ok) setSkips((prev) => prev.filter((s) => s.id !== skip.id))
     setBusyPersonId(null)
   }
 
@@ -169,7 +213,7 @@ export function ShoppingChecklist({ people, gifts, onBack, onGiftCreated, onGift
             </div>
           </div>
           <p className="mt-3 text-sm text-[#5C4A1F]">
-            {done.length} {t("tracker.of", language)} {rows.length} {t("checklist.doneCount", language)}
+            {done.length} {t("tracker.of", language)} {giftTotal} {t("checklist.doneCount", language)}
           </p>
         </CardContent>
       </Card>
@@ -189,7 +233,18 @@ export function ShoppingChecklist({ people, gifts, onBack, onGiftCreated, onGift
               <div key={person.id} className="rounded-lg border border-[#C9A227]/40 bg-white/70 p-3 space-y-2">
                 <div className="flex items-center gap-2">
                   <span className="h-5 w-5 rounded border-2 border-[#8B6914] flex-shrink-0" />
-                  <span className="font-medium text-lg text-[#5C4A1F]">{person.name}</span>
+                  <span className="font-medium text-lg text-[#5C4A1F] flex-1">{person.name}</span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 flex-shrink-0 text-[#8B6914]/70 hover:text-[#5C4A1F] hover:bg-[#F5EBD7]"
+                    disabled={busyPersonId === person.id}
+                    onClick={() => skipPerson(person.id)}
+                    title={t("checklist.skip", language)}
+                    aria-label={`${t("checklist.skip", language)}: ${person.name}`}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
                 </div>
 
                 {ideas.length > 0 ? (
@@ -267,6 +322,32 @@ export function ShoppingChecklist({ people, gifts, onBack, onGiftCreated, onGift
                 </div>
               </div>
             ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Ingen gave denne gangen – trykk for å angre */}
+      {skipped.length > 0 && (
+        <Card className={cardClass}>
+          <CardContent className="p-4 space-y-1">
+            <h3 className="text-lg font-semibold text-[#5C4A1F] font-serif">
+              {t("checklist.skipped", language)} ({skipped.length})
+            </h3>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {skipped.map(({ person, skip }) => (
+                <button
+                  key={person.id}
+                  type="button"
+                  disabled={busyPersonId === person.id}
+                  onClick={() => skip && unskip(skip)}
+                  title={t("checklist.undoSkip", language)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#C9A227]/40 bg-white/50 px-3 py-1 text-sm text-[#5C4A1F]/60 hover:bg-white hover:text-[#5C4A1F] disabled:opacity-50"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  {person.name}
+                </button>
+              ))}
+            </div>
           </CardContent>
         </Card>
       )}

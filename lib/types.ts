@@ -25,6 +25,17 @@ export interface Gift {
   person?: Person // joined data
 }
 
+// En person som ikke skal ha gave for en bestemt anledning og år
+export interface GiftSkip {
+  id: string
+  user_id: string
+  person_id: string
+  occasion: GiftOccasion
+  occasion_custom: string // tom streng når anledningen ikke er 'annet'
+  year: number
+  created_at: string
+}
+
 export interface GiftFormData {
   person_id: string
   title: string
